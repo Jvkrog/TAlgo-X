@@ -2659,7 +2659,7 @@ app.post("/api/toolbox/hedgepairs/backtest", async (req, res) => {
                 ({ result: out, lines } = await withCapturedConsole(() => runHedgePairBaseLossBacktest({
                     underlying: u, exchange: "MCX", side, lots: Number(b.coreLots) || 1,
                     lotMultOverride: b.coreLotMultOverride ? Number(b.coreLotMultOverride) : null,
-                    symbol: b.coreSymbol || null, checkMin: cm, pnlBand: pb, holdCore: b.holdCore === true, startDelayMin: b.hedgeStartDelay === undefined || b.hedgeStartDelay === "" ? 5 : Number(b.hedgeStartDelay), from, to, kc,
+                    symbol: b.coreSymbol || null, checkMin: cm, pnlBand: pb, holdCore: b.holdCore === true, startDelayMin: b.hedgeStartDelay === undefined || b.hedgeStartDelay === "" ? 5 : Number(b.hedgeStartDelay), coreLockStep: Number(b.coreLockStep) || 0, coreLockGiveback: Number(b.coreLockGiveback) || 0, coreLockCheckMin: b.coreLockCheck === undefined || b.coreLockCheck === "" ? 5 : Number(b.coreLockCheck), from, to, kc,
                 })));
             } finally { setEmitSuppressed(false); }
             const { report, paths } = out;

@@ -4673,6 +4673,10 @@ async function renderHpBaseLossBacktestForm() {
     <div class="tb-form-row" style="display:${lm.lotMultRequired ? "" : "none"}"><div class="tb-form-label">Lot multiplier \u2014 REQUIRED <span class="req-star" title="required">*</span></div><input type="number" id="bbLotMult" min="1" step="any"></div>
     <div class="tb-form-row"><div class="tb-form-label">Check core P&amp;L every N minutes</div><input type="number" id="bbCheck" min="1" max="60" step="1" value="5"></div>
     <div class="tb-form-row"><div class="tb-form-label">Loss band in points (0 = hedge when core P&amp;L &lt; 0)</div><input type="number" id="bbBand" min="0" step="any" value="0"></div>
+    <div class="tb-form-row"><div class="tb-form-label">Hedge start delay (minutes after engine start)</div><input type="number" id="bbDelay" min="0" max="60" step="1" value="5"></div>
+    <div class="tb-form-row"><div class="tb-form-label">Lock step (points; 0 = off)</div><input type="number" id="bbCoreLock" min="0" step="5" value="0"></div>
+    <div class="tb-form-row"><div class="tb-form-label">Lock check interval (minutes; 0 = every tick)</div><input type="number" id="bbCoreLockCheck" min="0" max="60" step="1" value="5"></div>
+    <div class="tb-form-row"><div class="tb-form-label">Lock giveback (points)</div><input type="number" id="bbCoreLockGb" min="0" step="any" value="0"></div>
     <div class="tb-form-row"><label class="tb-form-row-inline"><input type="checkbox" id="bbHold"><span>Carry the NRML core overnight (only the MIS hedge closes at EOD)</span></label></div>
     <div class="tb-form-row"><div class="tb-form-label">From</div><input type="date" id="bbFrom"></div>
     <div class="tb-form-row"><div class="tb-form-label">To</div><input type="date" id="bbTo" value="${today}"></div>
@@ -4689,6 +4693,7 @@ async function renderHpBaseLossBacktestForm() {
       const res = await fetch("/api/toolbox/hedgepairs/backtest", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({
         hedgeRule: "BASE_LOSS", coreUnderlying: u, coreSide: q("#bbSide").value, coreSymbol: q("#bbSym").value || undefined, coreLots: q("#bbLots").value || 1,
         coreLotMultOverride: q("#bbLotMult") ? (q("#bbLotMult").value || undefined) : undefined, checkMin: q("#bbCheck").value || 5, pnlBand: q("#bbBand").value || 0, holdCore: q("#bbHold").checked,
+        hedgeStartDelay: q("#bbDelay").value === "" ? 5 : q("#bbDelay").value, coreLockStep: q("#bbCoreLock").value || 0, coreLockGiveback: q("#bbCoreLockGb").value || 0, coreLockCheck: q("#bbCoreLockCheck").value === "" ? 5 : q("#bbCoreLockCheck").value,
         from: q("#bbFrom").value, to: q("#bbTo").value,
       }) });
       const data = await res.json();
