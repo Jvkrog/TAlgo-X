@@ -7770,6 +7770,10 @@ const DEFAULT_STRATEGY = "DPI_TREND_MEANREV";
     if (ext) {
         STRATEGIES[ext.KEY] = ext.create; STRATEGY_INFO[ext.KEY] = ext.info; STRATEGY_TIMEFRAME[ext.KEY] = ext.timeframe;
         require("./strategyParams").STRATEGY_PARAM_SPEC[ext.KEY] = ext.spec;
+        for (const old of ext.aliases || []) {   // former keys: resolvable (running instruments) but not enumerable, so never listed
+            const reg = (o, v) => Object.defineProperty(o, old, { value: v, enumerable: false, configurable: true, writable: true });
+            reg(STRATEGIES, ext.create); reg(STRATEGY_INFO, ext.info); reg(STRATEGY_TIMEFRAME, ext.timeframe); reg(require("./strategyParams").STRATEGY_PARAM_SPEC, ext.spec);
+        }
     }
 }
 

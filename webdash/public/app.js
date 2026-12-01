@@ -2135,6 +2135,18 @@ const tbEditClose = document.getElementById("tbEditClose");
 // so every field this needs (lots, targetPoints, targetMode, bandStep,
 // greyExitEnabled, almaBandEnabled, almaFastLen, almaBandLen,
 // almaChopFilterEnabled, strategy) is already there — no extra fetch.
+// Strategies that decide without indicators (STRATEGY_INFO.minimalForm) don't use the indicator-style settings: hide those rows in a form (add / edit / backtest).
+const MINIMAL_HIDE = ["Target", "Adaptive", "MaxLosingSwitches", "MaxProfitTrades", "MaxLosingTrades", "ScalpTarget", "ScalpStopDay", "DsbExitMode", "DisableDouble", "AtrSlMult", "AtrMult", "HardSl", "RiskObserver", "SlDisabled", "SlTrail", "AtrTf",
+  "VolumeFilter", "VolEnabled", "LongCandleFilter", "LcEnabled", "DailyHaGate", "ChopEnabled", "CandleType"];
+function applyMinimalForm(root, prefix, on) {
+  if (!root) return;
+  for (const sfx of MINIMAL_HIDE) {
+    const el = root.querySelector("#" + prefix + sfx); if (!el) continue;
+    const row = el.closest(".tb-form-row"); if (!row) continue;
+    if (on) { if (row.dataset.minHidden !== "1") { row.dataset.minHidden = "1"; row.dataset.minPrev = row.style.display || ""; } row.style.display = "none"; }
+    else if (row.dataset.minHidden === "1") { row.style.display = row.dataset.minPrev || ""; delete row.dataset.minHidden; delete row.dataset.minPrev; }
+  }
+}
 function openEditModal(inst) {
   tbEditTitle.textContent = `${escHtml(inst.underlying)} — ${escHtml(inst.strategy)}`;
 
@@ -2307,6 +2319,7 @@ function openEditModal(inst) {
     <div id="editErrBox"></div>
     <button class="tb-submit-btn" id="editSubmit">Save changes (restarts the process)</button>
   `;
+  { const _ei = (addState.strategies || []).find(x => x.key === inst.strategy); applyMinimalForm(tbEditBody, "edit", !!(_ei && _ei.minimalForm)); }
   tbEditModal.classList.add("open");
 
   if (isAlmaProFast) {
@@ -2838,6 +2851,7 @@ function renderAddConfigStep() {
     stratParamsBox.style.display = spec ? "" : "none";
     stratParamsBox.innerHTML = spec ? spFormHtml(spec, {}, "addSp") + `<div class="tb-form-label" style="margin-top:6px;color:var(--warn,#b8860b)">${info.forceCarry ? "Multi-day strategy: always NRML + carry-overnight. " : ""}${info.ownGates ? "Chop / volume / long-candle / HTF / daily-HA gates are not applied to this strategy." : "Universal entry gates (chop, volume, long-candle, HTF, daily-HA) apply as configured under risk management."}</div>` : "";
     tbAddBody.querySelector("#addEntryTimeRow").style.display = ((info && info.ownGates) || (info && info.key === "DAILY_HA_BIAS")) ? "none" : "";
+    applyMinimalForm(tbAddBody, "add", !!(info && info.minimalForm));
   }
   const _grp = { last: null, any: strategies.some(x => x.custom) };
   [...strategies.filter(x => x.custom), ...strategies.filter(x => !x.custom)].forEach(s => {
@@ -3289,6 +3303,7 @@ async function renderBacktestParamsStep() {
       box.style.display = ""; box.innerHTML = spFormHtml(sinfo.params, {}, "btSp");
       if (sinfo.ownGates) tbBacktestBody.querySelector("#btEntryTimeRow").style.display = "none";
     }
+    applyMinimalForm(tbBacktestBody, "bt", !!(sinfo && sinfo.minimalForm));
   }
   if (btState.strategy === "DAILY_HA_BIAS") {
     tbBacktestBody.querySelector("#btDhabEntryRow").style.display = "";

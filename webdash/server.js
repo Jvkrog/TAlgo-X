@@ -1567,6 +1567,7 @@ app.get("/api/toolbox/strategies", async (req, res) => {
                 params: STRATEGY_PARAM_SPEC[key] || null,           // generic strategy settings (rendered as a dynamic form)
                 forceCarry: !!(STRATEGY_INFO[key] || {}).forceCarry, // multi-day: NRML + carry-overnight always
                 ownGates: !!(STRATEGY_INFO[key] || {}).ownGates,     // runs its own entry rules: universal gates + entry time are forced off
+                minimalForm: !!(STRATEGY_INFO[key] || {}).minimalForm, // the indicator-style settings (chop, volume, reversal limits, stops...) do not apply: hidden in the forms
                 timeframe: STRATEGY_TIMEFRAME[key] || "15m",
                 nativeCandle: nativeCandleType(key),
                 custom: false,
