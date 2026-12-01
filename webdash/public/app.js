@@ -4249,7 +4249,7 @@ async function loadHedgePairsList() {
           <div class="tb-watch-row">
             <div class="tb-watch-main">
               <div class="tb-watch-inst">${p.name}</div>
-              <div class="tb-watch-meta">core ${p.coreUnderlying} (${p.coreLots} lot, ${p.carryOvernight === false ? "MIS" : "NRML"}) \u00b7 hedge ${p.hedgeUnderlying} (${p.hedgeLots} lots) \u00b7 unwind:${p.unwindMode} \u00b7 ${modeTag} \u00b7 [${p.status}]</div>
+              <div class="tb-watch-meta">core ${p.coreUnderlying} (${p.coreLots} lot, ${p.carryOvernight === false ? "MIS" : "NRML"}) \u00b7 hedge ${p.hedgeUnderlying} (${p.hedgeLots} lots) \u00b7 ${p.hedgeRule === "BASE_LOSS" ? `${p.coreSide || ""} core \u00b7 check ${p.checkMin}m` : `unwind:${p.unwindMode}`} \u00b7 ${modeTag} \u00b7 [${p.status}]</div>
             </div>
             ${p.hedgeRule === "BASE_LOSS" ? `<button class="tb-cli-action" data-hp-edit="${p.name}" style="padding:4px 8px;font-size:11px">Edit</button>` : ""}
             <button class="tb-cli-action" data-hp-logs="${p.name}" style="padding:4px 8px;font-size:11px">Logs</button>
