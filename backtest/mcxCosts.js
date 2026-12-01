@@ -31,6 +31,11 @@ function roundTripCosts({ side, entryPrice, exitPrice, lots, lotMult, tickSize =
     const gst = r.gstPct * (brokerage + sebi + exchange);
     const stamp = r.stampBuyPct * buyTurn;
     const slippage = 2 * (r.slippageTicks || 0) * (tickSize || 0) * units;
+    // User-set flat all-in cost (Rs per lot per round trip) replaces the whole rate model when given.
+    if (r.flatPerTrade !== undefined && r.flatPerTrade !== null && Number.isFinite(Number(r.flatPerTrade))) {
+        const flat = Number(r.flatPerTrade) * (Number(lots) || 0);
+        return { brokerage: 0, ctt: 0, exchange: 0, sebi: 0, gst: 0, stamp: 0, slippage: 0, flat, total: flat };
+    }
     const total = brokerage + ctt + exchange + sebi + gst + stamp + slippage;
     return { brokerage, ctt, exchange, sebi, gst, stamp, slippage, total };
 }

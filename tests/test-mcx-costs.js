@@ -31,3 +31,13 @@ const clock = { now: () => new Date("2026-01-01T10:00:00Z") };
     const { computeMetrics } = require("../backtest/backtestMetrics");
     const m = computeMetrics([t]); near(m.grossPnL, 2500); near(m.netPnL, t.pnl); near(m.totalCosts, t.costs);
     console.log("PASS mcx costs + ledger net pnl"); })().catch(e => { console.error("FAIL", e.message); process.exit(1); });
+
+// flat user-set cost override (Rs per lot per round trip)
+{
+    const assert = require("assert");
+    const { roundTripCosts } = require("../backtest/mcxCosts");
+    const c = roundTripCosts({ side: "SHORT", entryPrice: 100, exitPrice: 99, lots: 3, lotMult: 1250, tickSize: 0.1, rates: { flatPerTrade: 80 } });
+    assert.strictEqual(c.total, 240);
+    assert.strictEqual(roundTripCosts({ side: "LONG", entryPrice: 100, exitPrice: 99, lots: 1, lotMult: 1250, rates: { flatPerTrade: 0 } }).total, 0);
+    console.log("PASS flat cost override");
+}

@@ -1936,7 +1936,7 @@ app.get("/api/toolbox/backtest/params/:strategy", async (req, res) => {
 async function backtestHandler(req, res) {
     const {
         underlying, exchange = "MCX", strategy, timeframe,
-        days, from: fromStr, to: toStr, params = {}, lotMultOverride, strategyParams: btStrategyParams, btCosts, btSlippageTicks,
+        days, from: fromStr, to: toStr, params = {}, lotMultOverride, strategyParams: btStrategyParams, btCosts, btSlippageTicks, btCostPerTrade,
         candleType: btCandleIn, rangeSize: btRangeIn,
         // Universal risk toggles — same fields backtestFlow.js's CLI Step 6
         // asks for and merges onto context/params, previously only
@@ -2025,6 +2025,11 @@ async function backtestHandler(req, res) {
             const n = Number(btSlippageTicks);
             if (!Number.isFinite(n) || n < 0 || n > 20) return res.status(400).json({ error: "Slippage must be 0..20 ticks per side" });
             parsedParams.BT_SLIPPAGE_TICKS = n;
+        }
+        if (btCostPerTrade !== undefined && btCostPerTrade !== null && btCostPerTrade !== "") {
+            const n = Number(btCostPerTrade);
+            if (!Number.isFinite(n) || n < 0 || n > 100000) return res.status(400).json({ error: "Cost per trade must be 0..100000 Rs" });
+            parsedParams.BT_COST_PER_TRADE = n;
         }
         for (const [k, v] of Object.entries(params || {})) {
             const n = Number(v);

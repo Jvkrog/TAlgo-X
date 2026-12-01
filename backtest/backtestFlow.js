@@ -382,6 +382,8 @@ async function backtestFlow({ ask, pauseForReview, ensureCsvLoaded, pinStore, re
         if (params.BT_COSTS === true || (params.BT_COSTS === undefined && dflt)) {
             const sl = (await ask("  Slippage in ticks per side (blank = 1): ")).trim();
             if (sl && Number.isFinite(Number(sl)) && Number(sl) >= 0) params.BT_SLIPPAGE_TICKS = Number(sl);
+            const fl = (await ask("  Flat cost Rs per lot per round trip (e.g. Zinc 120, NatGas 80; blank = use rate model): ")).trim();
+            if (fl && Number.isFinite(Number(fl)) && Number(fl) >= 0) params.BT_COST_PER_TRADE = Number(fl);
         }
     }
 

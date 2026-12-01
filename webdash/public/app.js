@@ -3213,6 +3213,7 @@ async function renderBacktestParamsStep() {
       <div class="tb-form-label">MCX costs (brokerage, CTT, exchange/SEBI/GST/stamp + slippage) \u2014 results become NET of costs. Default: on for the newer strategies, off for the older ones (their historical gross numbers)</div>
       <select id="btCosts"><option value="">Default for this strategy</option><option value="true">On</option><option value="false">Off (gross)</option></select>
       <input type="number" id="btSlipTicks" min="0" max="20" step="any" placeholder="slippage ticks per side (default 1)" style="margin-top:6px">
+      <input type="number" id="btCostPerTrade" min="0" max="100000" step="any" placeholder="flat cost Rs per lot per round trip (e.g. Zinc 120, NatGas 80) \u2014 overrides the rate model" style="margin-top:6px">
     </div>
     <div class="tb-form-row" id="btDhabEntryRow" style="display:none">
       <div class="tb-form-label">Trade entry time IST \u2014 the first candle at/after it takes the previous daily HA candle's side (blank = 10:00)</div>
@@ -3405,6 +3406,7 @@ async function renderBacktestParamsStep() {
       strategyParams: (() => { const si = (btState.strategies || []).find(x => x.key === btState.strategy); return si && si.params ? spRead(tbBacktestBody, si.params, "btSp") : undefined; })(),
       btCosts: tbBacktestBody.querySelector("#btCosts").value || undefined,
       btSlippageTicks: tbBacktestBody.querySelector("#btSlipTicks").value || undefined,
+      btCostPerTrade: tbBacktestBody.querySelector("#btCostPerTrade").value || undefined,
       dailyBiasEntryTime: btState.strategy === "DAILY_HA_BIAS" ? (tbBacktestBody.querySelector("#btDhabEntry").value || undefined) : undefined,
       slTrail: btState.strategy === "DAILY_HA_BIAS" ? tbBacktestBody.querySelector("#btSlTrail").checked : undefined,
       atrSlTimeframe: btState.strategy === "DAILY_HA_BIAS" ? tbBacktestBody.querySelector("#btAtrTf").value : undefined,

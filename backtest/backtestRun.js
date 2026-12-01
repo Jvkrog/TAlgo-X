@@ -156,7 +156,9 @@ async function runBacktestInner({ strategyKey, strategyLabel, context, timeframe
     const costsOn = params.BT_COSTS !== undefined ? params.BT_COSTS === true || params.BT_COSTS === "true"
                   : !!(STRATEGY_INFO[strategyKey] && STRATEGY_INFO[strategyKey].costsDefault) && context.exchange === "MCX";   // MCX charge model: off by default for NSE (index spot / equities)
     const costModel = costsOn ? { lotMult: context.lotMult, tickSize: context.tickSize,
-        rates: params.BT_SLIPPAGE_TICKS !== undefined ? { slippageTicks: Number(params.BT_SLIPPAGE_TICKS) } : {} } : null;
+        rates: {
+            ...(params.BT_SLIPPAGE_TICKS !== undefined ? { slippageTicks: Number(params.BT_SLIPPAGE_TICKS) } : {}),
+            ...(params.BT_COST_PER_TRADE !== undefined ? { flatPerTrade: Number(params.BT_COST_PER_TRADE) } : {}) } } : null;
     const ledger = createBacktestLedger({ clock, costModel });
     const broker = createBacktestBroker();
     // Silent — telegram.js's real fallback (when unconfigured) console.logs
