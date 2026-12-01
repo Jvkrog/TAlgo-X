@@ -3248,6 +3248,8 @@ app.post("/api/toolbox/dualhedge/backtest", async (req, res) => {
             opts.carry = b.carry !== false;                // NRML bases held + MIS hedge is the standard mode
             opts.pnlBand = Math.max(0, Number(b.pnlBand) || 0);
             opts.pnlSmooth = Math.max(1, Math.floor(Number(b.pnlSmooth) || 1));
+            { const lockErr = validateLock(b.lockStep, b.lockGiveback); if (lockErr) return res.status(400).json({ error: lockErr }); }
+            opts.lockStep = Number(b.lockStep) || 0; opts.lockGiveback = b.lockGiveback === undefined || b.lockGiveback === "" ? 1 : Number(b.lockGiveback);
             opts.checkMinutes = Math.min(60, Math.max(1, Math.floor(Number(b.checkMin) || 1)));
             { const hc = String(b.hedgeContract || "SAME").trim().toUpperCase(); if (hc !== "SAME" && hc !== "NEXT" && !/^[A-Z0-9]+$/.test(hc)) return res.status(400).json({ error: "HedgeContract must be SAME, NEXT or a tradingsymbol" }); opts.hedgeContract = hc; }
         } else if (strategy === "REALIZE") {

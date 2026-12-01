@@ -893,7 +893,7 @@ async function runDualHedgeBacktest({
     takeProfit = 3000, maxLoss = 3000,
     slMode = "RUPEES", atrSlMult, atrTimeframe = "1h",   // DUAL only — see replayDualHedge
     gapCapture = false, gcHour = 23, gcMinute = 20, gcQuitHour = 23, gcQuitMinute = 25,
-    baseHour = 9, baseMinute = 15, pnlBand = 0, pnlSmooth = 1, checkMinutes = 1, hedgeContract = "SAME", carry = true,
+    baseHour = 9, baseMinute = 15, pnlBand = 0, pnlSmooth = 1, checkMinutes = 1, hedgeContract = "SAME", carry = true, lockStep = 0, lockGiveback = 1,
     slippagePoints = 0, from, to, kc, progress,
 }) {
     strategy = String(strategy).toUpperCase();
@@ -1021,11 +1021,11 @@ async function runDualHedgeBacktest({
             res = await replayPriceMaHedge({
                 longCtx: longLeg.context, shortCtx: shortLeg.context, candles, tradeFromMs: fromMs,
                 hedgeLongCtx: hedgeLongLeg && hedgeLongLeg.context, hedgeShortCtx: hedgeShortLeg && hedgeShortLeg.context, hedgeCandles,
-                baseHour, baseMinute, eodHour, eodMinute, pnlBand, pnlSmooth, checkMinutes, carry,
+                baseHour, baseMinute, eodHour, eodMinute, pnlBand, pnlSmooth, checkMinutes, carry, lockStep, lockGiveback,
                 slippagePoints: Number(slippagePoints), progress,
             });
             params = {
-                strategy: "PRICE_MA", carry, pnlBand, pnlSmooth, checkMinutes, hedgeSymbol: hedgeLongLeg ? hedgeLongLeg.context.symbol : null, baseSymbol: longLeg.context.symbol, signal: `Base-loss hedge (band ${pnlBand} pts, smooth ${pnlSmooth}, check ${checkMinutes}m)`, base: hhmm(baseHour, baseMinute), eod: hhmm(eodHour, eodMinute),
+                strategy: "PRICE_MA", carry, pnlBand, pnlSmooth, checkMinutes, hedgeSymbol: hedgeLongLeg ? hedgeLongLeg.context.symbol : null, baseSymbol: longLeg.context.symbol, signal: `Base-loss hedge (band ${pnlBand} pts, smooth ${pnlSmooth}, check ${checkMinutes}m${Number(lockStep) > 0 ? `, hedge lock ${lockStep}/${lockGiveback}` : ""})`, base: hhmm(baseHour, baseMinute), eod: hhmm(eodHour, eodMinute),
                 bandStep: null, rangeSize: null, takeProfit: null, maxLoss: null, gapCapture: null,
                 rangeStart: fmtIST(anchorMs), anchor: anchorNote, slippagePoints: Number(slippagePoints),
             };
