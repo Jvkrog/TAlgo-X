@@ -2770,8 +2770,8 @@ app.post("/api/toolbox/hedgepairs", async (req, res) => {
         if (!row || row.underlying !== getDefinition(u, "MCX").underlying) return res.status(400).json({ error: `Contract "${v}" is not a listed ${u} future` });
         env[k] = String(v);
     }
-    if (rule === "BASE_LOSS" && hedgeSymbol && coreSymbol && hedgeSymbol !== coreSymbol) return res.status(400).json({ error: "The base-loss rule hedges the SAME contract: leave the hedge contract blank or equal to the core's" });
-    if (rule === "BASE_LOSS") { if (coreSymbol) env.HEDGE_SYMBOL_OVERRIDE = String(coreSymbol); if (coreLotMultOverride) env.HEDGE_LOTMULT_OVERRIDE = String(coreLotMultOverride); }
+    // BASE_LOSS: the hedge may sit on another month's contract (opposite direction => margin benefit); blank = same as the core
+    if (rule === "BASE_LOSS") { if (coreSymbol && !hedgeSymbol) env.HEDGE_SYMBOL_OVERRIDE = String(coreSymbol); if (coreLotMultOverride) env.HEDGE_LOTMULT_OVERRIDE = String(coreLotMultOverride); }
     if (coreLotMultOverride)  env.CORE_LOTMULT_OVERRIDE  = String(coreLotMultOverride);
     if (hedgeLotMultOverride) env.HEDGE_LOTMULT_OVERRIDE = String(hedgeLotMultOverride);
 
