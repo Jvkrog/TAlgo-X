@@ -4266,7 +4266,7 @@ async function loadHedgePairsList() {
           <div class="tb-watch-row">
             <div class="tb-watch-main">
               <div class="tb-watch-inst">${p.name}</div>
-              <div class="tb-watch-meta">core ${p.coreUnderlying} (${p.coreLots} lot, ${p.carryOvernight === false ? "MIS" : "NRML"}) \u00b7 hedge ${p.hedgeUnderlying} (${p.hedgeLots} lots) \u00b7 ${p.hedgeRule === "BASE_LOSS" ? `${p.coreSide || ""} core \u00b7 check ${p.checkMin}m` : `unwind:${p.unwindMode}`} \u00b7 ${modeTag} \u00b7 [${p.status}]</div>
+              <div class="tb-watch-meta">core ${p.coreUnderlying} (${p.coreLots} lot, ${p.carryOvernight === false ? "MIS" : "NRML"}) \u00b7 hedge ${p.hedgeUnderlying} (${p.hedgeLots} lots) \u00b7 ${p.hedgeRule === "BASE_LOSS" ? `${p.coreSide || ""} core${p.coreSymbol ? " " + escHtml(p.coreSymbol) : ""}${p.hedgeSymbol ? " \u00b7 hedge " + escHtml(p.hedgeSymbol) : ""} \u00b7 check ${p.checkMin}m` : `unwind:${p.unwindMode}`} \u00b7 ${modeTag} \u00b7 [${p.status}]</div>
             </div>
             ${p.hedgeRule === "BASE_LOSS" ? `<button class="tb-cli-action" data-hp-edit="${p.name}" style="padding:4px 8px;font-size:11px">Edit</button>` : ""}
             <button class="tb-cli-action" data-hp-logs="${p.name}" style="padding:4px 8px;font-size:11px">Logs</button>
@@ -4528,9 +4528,12 @@ function renderLinkedPairForm() {
 }
 
 // Contract <option>s for a hedge-pair leg: Auto (roll policy) + every listed future of the underlying.
-async function hpContractOptions(underlying) {
+async function hpContractOptions(underlying, asHedge) {
   const d = await (await fetch(`/api/toolbox/hedgepairs/contracts/${encodeURIComponent(underlying)}`)).json().catch(() => ({}));
-  let html = `<option value="">Auto \u2014 current contract${d.auto ? ` (${escHtml(d.auto)})` : ""}</option>`;
+  // Hedge picker: "Same as the core" is its own choice, and "current contract" is the EXPLICIT current month (never silently the core's).
+  let html = asHedge
+    ? `<option value="">Same contract as the core</option>${d.auto ? `<option value="${escHtml(d.auto)}">Current contract (${escHtml(d.auto)})</option>` : ""}`
+    : `<option value="">Auto \u2014 current contract${d.auto ? ` (${escHtml(d.auto)})` : ""}</option>`;
   for (const c of d.contracts || []) html += `<option value="${escHtml(c.symbol)}">${escHtml(c.symbol)} \u00b7 expires ${escHtml(c.expiry)}</option>`;
   return html;
 }
@@ -4631,12 +4634,12 @@ function startHpBaseLoss(mode) {
 }
 async function renderHpBaseLossForm() {
   const u = hpAddState.core;
-  const [opts, lm] = await Promise.all([hpContractOptions(u), fetch(`/api/toolbox/hedgepairs/lotmult/${encodeURIComponent(u)}`).then(r => r.json()).catch(() => ({}))]);
+  const [opts, hedgeOpts, lm] = await Promise.all([hpContractOptions(u), hpContractOptions(u, true), fetch(`/api/toolbox/hedgepairs/lotmult/${encodeURIComponent(u)}`).then(r => r.json()).catch(() => ({}))]);
   tbHedgePairsBody.innerHTML = `
     <button class="tb-back-link" id="hpBack">‹ back</button>
     <div class="tb-form-hint" style="margin:8px 0"><b>${u}</b> — one account; the core and the hedge each have their own contract (same or another month).</div>
     <div class="tb-form-row"><div class="tb-form-label">Core contract (NRML)</div><select id="blSym">${opts}</select></div>
-    <div class="tb-form-row"><div class="tb-form-label">Hedge contract (MIS) \u2014 pick another month, opposite to the core, for a margin benefit</div><select id="blHedgeSym">${opts}</select></div>
+    <div class="tb-form-row"><div class="tb-form-label">Hedge contract (MIS) \u2014 pick another month, opposite to the core, for a margin benefit</div><select id="blHedgeSym">${hedgeOpts}</select></div>
     <div class="tb-form-row"><div class="tb-form-label">Core position (NRML)</div><select id="blSide"><option value="LONG">Long</option><option value="SHORT">Short</option></select></div>
     <div class="tb-form-row"><div class="tb-form-label">Lots (core and hedge)</div><input type="number" id="blLots" min="1" step="1" value="1"></div>
     <div class="tb-form-row" style="display:${lm.lotMultRequired ? "" : "none"}"><div class="tb-form-label">Lot multiplier — REQUIRED <span class="req-star" title="required">*</span>, no context.js override on file for ${u}. Real contract multiplier, not broker lot_size.</div><input type="number" id="blLotMult" min="1" step="any"></div>
@@ -4655,7 +4658,7 @@ async function renderHpBaseLossForm() {
   q("#hpBack").addEventListener("click", () => { if (hpEdit) { hpAddState = null; loadHedgePairsList(); } else startHpBaseLoss(); });
   if (hpEdit) {   // EDIT: prefill from the running deployment; the instrument stays fixed
     const set = (id, v) => { const el = q(id); if (el && v !== undefined && v !== null && v !== "") el.value = v; };
-    set("#blSym", hpEdit.coreSymbol); set("#blHedgeSym", hpEdit.hedgeSymbol || hpEdit.coreSymbol); set("#blSide", hpEdit.coreSide); set("#blLots", hpEdit.coreLots); set("#blLotMult", hpEdit.coreLotMult);
+    set("#blSym", hpEdit.coreSymbol); set("#blHedgeSym", hpEdit.hedgeSymbol && hpEdit.hedgeSymbol !== hpEdit.coreSymbol ? hpEdit.hedgeSymbol : ""); set("#blSide", hpEdit.coreSide); set("#blLots", hpEdit.coreLots); set("#blLotMult", hpEdit.coreLotMult);
     set("#blCheck", hpEdit.checkMin); set("#blBand", hpEdit.pnlBand); set("#blCoreLock", hpEdit.coreLockStep); set("#blCoreLockGb", hpEdit.coreLockGiveback); set("#blCoreLockCheck", hpEdit.coreLockCheck); set("#blDelay", hpEdit.hedgeDelay);
     q("#blHold").checked = !!hpEdit.holdCore; q("#blLive").checked = !!hpEdit.live;
     q("#blSubmit").textContent = "Save & restart (the carried core is resumed, not re-entered)";
@@ -4665,7 +4668,7 @@ async function renderHpBaseLossForm() {
     const errBox = q("#blErrBox"), live = q("#blLive").checked; let confirmLive;
     if (live) { confirmLive = prompt('This starts REAL orders (NRML core + MIS hedge). Type "LIVE" to confirm:'); if (confirmLive !== "LIVE") { errBox.innerHTML = `<div class="tb-err-box">Not confirmed — not started</div>`; return; } }
     const lots = q("#blLots").value || 1, sym = q("#blSym").value || undefined, lmv = q("#blLotMult") ? (q("#blLotMult").value || undefined) : undefined;
-    const body = { coreUnderlying: u, hedgeUnderlying: u, coreLots: lots, hedgeLots: lots, coreSymbol: sym, hedgeSymbol: q("#blHedgeSym").value || sym, coreLotMultOverride: lmv, hedgeLotMultOverride: lmv,
+    const body = { coreUnderlying: u, hedgeUnderlying: u, coreLots: lots, hedgeLots: lots, coreSymbol: sym, hedgeSymbol: q("#blHedgeSym").value || undefined, coreLotMultOverride: lmv, hedgeLotMultOverride: lmv,
       carryOvernight: true, hedgeRule: "BASE_LOSS", coreSide: q("#blSide").value, checkMin: q("#blCheck").value || 5, pnlBand: q("#blBand").value || 0, holdCore: q("#blHold").checked, coreLockStep: q("#blCoreLock").value || 0, coreLockGiveback: q("#blCoreLockGb").value || 0, coreLockCheck: q("#blCoreLockCheck").value === "" ? 5 : q("#blCoreLockCheck").value, hedgeStartDelay: q("#blDelay").value === "" ? 5 : q("#blDelay").value, live, confirmLive, ...(hpEdit ? { editName: hpEdit.name } : {}) };
     const btn = q("#blSubmit"), btnLabel = btn.textContent; btn.disabled = true; btn.textContent = hpEdit ? "Restarting..." : "Starting...";
     try {
