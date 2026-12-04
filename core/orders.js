@@ -256,7 +256,7 @@ function createOrders(context, tg, kcOverride) {
             const myBase = baseOf(context.symbol);
             if (/FUT$/.test(context.symbol)) {
                 for (const [sym, qty] of Object.entries(brokerMap)) {
-                    if (sym !== context.symbol && qty !== 0 && baseOf(sym) === myBase && /FUT$/.test(sym)) {
+                    if (sym !== context.symbol && qty !== 0 && baseOf(sym) === myBase && /FUT$/.test(sym) && !(context.siblingSymbols || []).includes(sym)) {   // siblingSymbols: the other leg of a hedge pair (same product row when both legs are NRML) is managed, not orphaned
                         console.log(c.red(`⚠ OPEN POSITION ON ANOTHER CONTRACT [${context.tgPrefix}]  ${sym}: ${qty > 0 ? "+" : ""}${qty} lots (engine trades ${context.symbol})`));
                         tg(`⚠ [${context.tgPrefix}] Broker shows ${qty} lots open on ${sym} (not ${context.symbol}) — likely left from a contract roll, nothing is managing it. Manual check required.`);
                     }
