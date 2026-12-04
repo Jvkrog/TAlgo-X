@@ -4639,7 +4639,7 @@ async function renderHpBaseLossForm() {
     <button class="tb-back-link" id="hpBack">‹ back</button>
     <div class="tb-form-hint" style="margin:8px 0"><b>${u}</b> — one account; the core and the hedge each have their own contract (same or another month).</div>
     <div class="tb-form-row"><div class="tb-form-label">Core contract (NRML)</div><select id="blSym">${opts}</select></div>
-    <div class="tb-form-row"><div class="tb-form-label">Hedge contract (MIS) \u2014 pick another month, opposite to the core, for a margin benefit</div><select id="blHedgeSym">${hedgeOpts}</select></div>
+    <div class="tb-form-row"><div class="tb-form-label" id="blHedgeLbl">Hedge contract</div><select id="blHedgeSym">${hedgeOpts}</select></div>
     <div class="tb-form-row"><div class="tb-form-label">Core position (NRML)</div><select id="blSide"><option value="LONG">Long</option><option value="SHORT">Short</option></select></div>
     <div class="tb-form-row"><div class="tb-form-label">Lots (core and hedge)</div><input type="number" id="blLots" min="1" step="1" value="1"></div>
     <div class="tb-form-row" style="display:${lm.lotMultRequired ? "" : "none"}"><div class="tb-form-label">Lot multiplier — REQUIRED <span class="req-star" title="required">*</span>, no context.js override on file for ${u}. Real contract multiplier, not broker lot_size.</div><input type="number" id="blLotMult" min="1" step="any"></div>
@@ -4656,12 +4656,21 @@ async function renderHpBaseLossForm() {
   const q = s => tbHedgePairsBody.querySelector(s);
   const hpEdit = hpAddState.mode === "edit" ? hpAddState.edit : null;
   q("#hpBack").addEventListener("click", () => { if (hpEdit) { hpAddState = null; loadHedgePairsList(); } else startHpBaseLoss(); });
+  // The hedge's product follows its contract: another month than the core = NRML (spread margin benefit), same contract = MIS. Closed at EOD either way.
+  const hpAutoSym = (q("#blHedgeSym").options[1] || {}).value || "";
+  const hpRefreshHedgeLbl = () => {
+    const core = q("#blSym").value || hpAutoSym, hv = q("#blHedgeSym").value;
+    const other = !!hv && hv !== core;
+    q("#blHedgeLbl").textContent = other ? "Hedge contract (NRML \u2014 another month, spread margin benefit; closed at EOD)" : "Hedge contract (MIS \u2014 same contract as the core; pick another month for a margin benefit)";
+  };
+  q("#blSym").addEventListener("change", hpRefreshHedgeLbl); q("#blHedgeSym").addEventListener("change", hpRefreshHedgeLbl);
   if (hpEdit) {   // EDIT: prefill from the running deployment; the instrument stays fixed
     const set = (id, v) => { const el = q(id); if (el && v !== undefined && v !== null && v !== "") el.value = v; };
     set("#blSym", hpEdit.coreSymbol); set("#blHedgeSym", hpEdit.hedgeSymbol && hpEdit.hedgeSymbol !== hpEdit.coreSymbol ? hpEdit.hedgeSymbol : ""); set("#blSide", hpEdit.coreSide); set("#blLots", hpEdit.coreLots); set("#blLotMult", hpEdit.coreLotMult);
     set("#blCheck", hpEdit.checkMin); set("#blBand", hpEdit.pnlBand); set("#blCoreLock", hpEdit.coreLockStep); set("#blCoreLockGb", hpEdit.coreLockGiveback); set("#blCoreLockCheck", hpEdit.coreLockCheck); set("#blDelay", hpEdit.hedgeDelay);
     q("#blHold").checked = !!hpEdit.holdCore; q("#blLive").checked = !!hpEdit.live;
-    q("#blSubmit").textContent = "Save & restart (the carried core is resumed, not re-entered)";
+    hpRefreshHedgeLbl();
+  q("#blSubmit").textContent = "Save & restart (the carried core is resumed, not re-entered)";
     q("#hpBack").insertAdjacentHTML("afterend", `<div class="tb-form-hint" style="margin:6px 0"><b>Editing ${escHtml(hpEdit.name)}</b> \u2014 saving restarts this engine with the new settings. An open NRML core / hedge is recovered from its journal on boot (never re-entered).</div>`);
   }
   q("#blSubmit").addEventListener("click", async () => {
