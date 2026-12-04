@@ -4664,6 +4664,7 @@ async function renderHpBaseLossForm() {
     q("#blHedgeLbl").textContent = other ? "Hedge contract (NRML \u2014 another month, spread margin benefit; closed at EOD)" : "Hedge contract (MIS \u2014 same contract as the core; pick another month for a margin benefit)";
   };
   q("#blSym").addEventListener("change", hpRefreshHedgeLbl); q("#blHedgeSym").addEventListener("change", hpRefreshHedgeLbl);
+  hpRefreshHedgeLbl();
   if (hpEdit) {   // EDIT: prefill from the running deployment; the instrument stays fixed
     const set = (id, v) => { const el = q(id); if (el && v !== undefined && v !== null && v !== "") el.value = v; };
     set("#blSym", hpEdit.coreSymbol); set("#blHedgeSym", hpEdit.hedgeSymbol && hpEdit.hedgeSymbol !== hpEdit.coreSymbol ? hpEdit.hedgeSymbol : ""); set("#blSide", hpEdit.coreSide); set("#blLots", hpEdit.coreLots); set("#blLotMult", hpEdit.coreLotMult);
