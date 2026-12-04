@@ -4650,7 +4650,7 @@ async function renderHpBaseLossForm() {
     <div class="tb-form-row"><div class="tb-form-label">Lock check interval (minutes; 0 = every tick)</div><input type="number" id="blCoreLockCheck" min="0" max="60" step="1" value="5"></div>
     <div class="tb-form-row"><div class="tb-form-label">Lock giveback (points)</div><input type="number" id="blCoreLockGb" min="0" step="any" value="0"></div>
     <div class="tb-form-row"><label class="tb-form-row-inline"><input type="checkbox" id="blHold"><span>Carry the core overnight</span></label></div>
-    <div class="tb-form-row"><label class="tb-form-row-inline"><input type="checkbox" id="blLive"><span>Go LIVE (real orders: NRML core + MIS hedge) — unchecked = paper</span></label></div>
+    <div class="tb-form-row"><label class="tb-form-row-inline"><input type="checkbox" id="blLive"><span id="blLiveTxt">Go LIVE (real orders) — unchecked = paper</span></label></div>
     <div id="blErrBox"></div>
     <button class="tb-submit-btn" id="blSubmit">Start hedge pair</button>`;
   const q = s => tbHedgePairsBody.querySelector(s);
@@ -4661,6 +4661,7 @@ async function renderHpBaseLossForm() {
   const hpRefreshHedgeLbl = () => {
     const core = q("#blSym").value || hpAutoSym, hv = q("#blHedgeSym").value;
     const other = !!hv && hv !== core;
+    q("#blLiveTxt").textContent = `Go LIVE (real orders: NRML core + ${other ? "NRML" : "MIS"} hedge) \u2014 unchecked = paper`;
     q("#blHedgeLbl").textContent = other ? "Hedge contract (NRML \u2014 another month, spread margin benefit; closed at EOD)" : "Hedge contract (MIS \u2014 same contract as the core; pick another month for a margin benefit)";
   };
   q("#blSym").addEventListener("change", hpRefreshHedgeLbl); q("#blHedgeSym").addEventListener("change", hpRefreshHedgeLbl);
