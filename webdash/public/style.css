@@ -520,6 +520,7 @@ body {
 .btn-start   { color: var(--green); }
 .btn-stop    { color: var(--red); }
 .btn-restart { color: var(--cyan); }
+.btn-exit    { color: var(--yellow, #ffcc4d); }
 .btn-ghost {
   background: transparent;
   color: var(--dim);

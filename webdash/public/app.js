@@ -157,6 +157,7 @@ function buildCard(inst) {
       <button class="btn btn-start" data-action="start">Start</button>
       <button class="btn btn-stop" data-action="stop">Stop</button>
       <button class="btn btn-restart" data-action="restart">Restart</button>
+      <button class="btn btn-exit" data-action="exit" title="Close all positions, log MANUAL EXIT, then shut down">Exit</button>
       <button class="btn btn-chart" data-action="chart">Chart</button>
     </div>
   `;
@@ -308,6 +309,7 @@ function buildHedgePairCard(p) {
       <button class="btn btn-start" data-action="start">Start</button>
       <button class="btn btn-stop" data-action="stop">Stop</button>
       <button class="btn btn-restart" data-action="restart">Restart</button>
+      <button class="btn btn-exit" data-action="exit" title="Close all positions, log MANUAL EXIT, then shut down">Exit</button>
       <button class="btn btn-chart" data-action="chart">Chart</button>
     </div>
   `;
@@ -472,6 +474,7 @@ function buildDualHedgeCard(d) {
       <button class="btn btn-start" data-action="start">Start</button>
       <button class="btn btn-stop" data-action="stop">Stop</button>
       <button class="btn btn-restart" data-action="restart">Restart</button>
+      <button class="btn btn-exit" data-action="exit" title="Close all positions, log MANUAL EXIT, then shut down">Exit</button>
       <button class="btn btn-chart" data-action="chart">Chart</button>
     </div>
   `;
@@ -624,7 +627,9 @@ function flashCards(underlying, direction, proc) {
     });
 }
 
+const EXIT_CONFIRM = name => `Exit ${name}?\n\nThis closes ALL its open positions at market (carried NRML positions too), logs MANUAL EXIT with the time, then shuts the engine down. Start it again manually when you want it back.`;
 async function control(name, action, cardEl) {
+  if (action === "exit" && !window.confirm(EXIT_CONFIRM(name))) return;
   cardEl.style.opacity = "0.6";
   try {
     const res = await fetch("/api/control", {
@@ -2048,6 +2053,7 @@ function getSelectedNames() {
 async function bulkControl(action) {
   const names = getSelectedNames();
   if (names.length === 0) return;
+  if (action === "exit" && !window.confirm(EXIT_CONFIRM(names.length === 1 ? names[0] : `${names.length} engines (${names.join(", ")})`))) return;
   for (const name of names) {
     try {
       await fetch("/api/control", {
@@ -2063,6 +2069,7 @@ async function bulkControl(action) {
 tbStart.addEventListener("click", () => bulkControl("start"));
 tbStop.addEventListener("click", () => bulkControl("stop"));
 tbRestart.addEventListener("click", () => bulkControl("restart"));
+const tbExit = document.getElementById("tbExit"); if (tbExit) tbExit.addEventListener("click", () => bulkControl("exit"));
 
 tbDelete.addEventListener("click", async () => {
   const names = getSelectedNames();

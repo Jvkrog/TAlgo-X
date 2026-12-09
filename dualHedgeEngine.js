@@ -126,6 +126,7 @@ const { createState } = require("./core/state");
 const { createDb } = require("./data/db");
 const { createOrders } = require("./core/orders");
 const positions = require("./core/positions");
+const manualExit = require("./utils/manualExit");
 const { emitEvent } = require("./core/eventBridge");
 const { istParts, todayIST } = require("./utils/istTime");
 const { createRangeBandReader } = require("./indicators/rangeBandReader");
@@ -548,9 +549,9 @@ async function main() {
         }
     }
 
-    let managing = false;
+    let managing = false, manualActive = false;
     async function manage() {
-        if (managing) return;
+        if (managing || manualActive) return;
         managing = true;
         try {
             if (gapWindowActive()) return;
@@ -652,6 +653,7 @@ async function main() {
     }
 
     async function gapTick() {
+        if (manualActive) return;
         try {
             if (!gapWindowActive()) return;
             await gapEnter();   // (gapQuit/shutdown removed — the engine keeps running; band logic resumes after midnight)
@@ -676,6 +678,7 @@ async function main() {
     }
 
     async function evaluateSafe() {
+        if (manualActive) return;   // an operator Exit owns the legs from the signal on
         try { await evaluateBand(); }
         catch (err) { console.error(c.red(`DUAL HEDGE evaluation error: ${err.message}`)); alertThrottled("eval-err", `\u26a0 Dual Hedge evaluation error: ${err.message}`); }
     }
@@ -687,6 +690,30 @@ async function main() {
     // No evaluation at boot — the reference scripts only act at their :20
     // slots. Warm the minute-candle cache now so the first slot is instant.
     if (!REALIZE_MODE) bandReader.prewarm();
+    // MANUAL EXIT (WebDash Exit button): stop evaluating/managing, close both legs, report, shutdown banner. (This engine carries overnight and
+    // has no EOD shutdown of its own; Exit is how it is closed and stopped on purpose.)
+    manualExit.onManualExit(async ({ stamp }) => {
+        manualActive = true;
+        for (let i = 0; i < 20 && managing; i++) await new Promise(r => setTimeout(r, 500));
+        const t0 = Date.now();
+        while ((long.state.position || short.state.position) && Date.now() - t0 < 120000) {
+            for (const leg of [long, short]) if (leg.state.position) await exitLeg(leg, "MANUAL_EXIT", { awaitFill: true });
+            if (long.state.position || short.state.position) await new Promise(r => setTimeout(r, 1000));
+        }
+        const flat = !long.state.position && !short.state.position;
+        const lines = []; let total = 0;
+        for (const leg of [long, short]) {
+            const realized = await leg.db.getRealizedPnlToday(leg.context.tgPrefix); total += realized;
+            lines.push(`${leg.side} ${leg.context.symbol} (${leg.user.name}): realized ${positions.pnlStr(realized)} | ${leg.state.position ? leg.state.position + " STILL OPEN" : "flat"}`);
+        }
+        const report = `Dual Hedge MANUAL EXIT ${stamp} (${engineConfig.LIVE_ORDERS ? "LIVE" : "PAPER"})\n${lines.join("\n")}\ntotal ${positions.pnlStr(total)}`;
+        console.log(c.bold(report.replace(/\n/g, "   ")));
+        console.log(c.bold(flat ? `MANUAL EXIT  ${manualExit.stampIST()}  all positions closed` : `MANUAL EXIT  ${manualExit.stampIST()}  position NOT closed (see above) — verify at the broker`));
+        await long.tg(report);
+        console.log(c.bold("*** NORMAL SHUTDOWN ***"));
+        emitEvent(long.context.tgPrefix, "SHUTDOWN", { pnl: total, trades: (long.state.trades || 0) + (short.state.trades || 0), positionLeftOpen: !flat });
+        setTimeout(() => process.exit(0), 2000);
+    });
     scheduleNextEval();
     setInterval(manage, 1000);
     if (GAP_CAPTURE) {

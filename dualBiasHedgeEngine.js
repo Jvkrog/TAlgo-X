@@ -54,6 +54,7 @@ const { createState } = require("./core/state");
 const { createDb } = require("./data/db");
 const { createOrders } = require("./core/orders");
 const positions = require("./core/positions");
+const manualExit = require("./utils/manualExit");
 const { emitEvent } = require("./core/eventBridge");
 const { istParts, todayIST } = require("./utils/istTime");
 const { createHaCandleReader } = require("./indicators/haCandleReader");
@@ -293,7 +294,7 @@ async function main() {
         }
     }
 
-    async function eodReportAndExit() {
+    async function eodReportAndExit(manualStamp = null) {
         const today = todayIST();
         const lr = await long.db.getRealizedPnlToday(long.context.tgPrefix);
         const sr = await short.db.getRealizedPnlToday(short.context.tgPrefix);
@@ -303,7 +304,7 @@ async function main() {
             const px = await getLtp(leg.ltpKey).catch(() => null);
             return `${leg.role || ""} ${leg.state.position} still OPEN (uPnL ${px !== null ? positions.pnlStr(positions.unrealised(leg.context, leg.state, px)) : "-"})`.trim();
         };
-        const report = `Dual Bias Hedge EOD (${mode}) — ${today}\nlong   ${long.context.symbol} (${long.user.name}): realized ${positions.pnlStr(lr)} | ${await openStr(long)}\nshort  ${short.context.symbol} (${short.user.name}): realized ${positions.pnlStr(sr)} | ${await openStr(short)}\ntotal realized: ${positions.pnlStr(lr + sr)}${CARRY && (long.state.position || short.state.position) ? "\nCore carried overnight (NRML). Restart the engine before the next open." : ""}`;
+        const report = `Dual Bias Hedge ${manualStamp ? "MANUAL EXIT " + manualStamp : "EOD"} (${mode}) — ${today}\nlong   ${long.context.symbol} (${long.user.name}): realized ${positions.pnlStr(lr)} | ${await openStr(long)}\nshort  ${short.context.symbol} (${short.user.name}): realized ${positions.pnlStr(sr)} | ${await openStr(short)}\ntotal realized: ${positions.pnlStr(lr + sr)}${CARRY && (long.state.position || short.state.position) ? "\nCore carried overnight (NRML). Restart the engine before the next open." : ""}`;
         console.log(c.bold(report.replace(/\n/g, "   ")));
         await long.tg(report);
         console.log(c.bold("*** NORMAL SHUTDOWN ***"));
@@ -327,6 +328,19 @@ async function main() {
         }
     }
 
+    // MANUAL EXIT (WebDash Exit button): stop the poll, close both accounts (hedge first, carried core too), report, shutdown banner.
+    manualExit.onManualExit(async ({ stamp }) => {
+        finished = true;
+        for (let i = 0; i < 20 && ticking; i++) await new Promise(r => setTimeout(r, 500));
+        const t0 = Date.now();
+        let flat = false;
+        while (!flat && Date.now() - t0 < 120000) {
+            flat = await controller.checkEod("MANUAL_EXIT");
+            if (!flat) await new Promise(r => setTimeout(r, 1000));
+        }
+        console.log(c.bold(flat ? `MANUAL EXIT  ${manualExit.stampIST()}  all positions closed` : `MANUAL EXIT  ${manualExit.stampIST()}  position NOT closed (see above) — verify at the broker`));
+        await eodReportAndExit(stamp);
+    });
     await tick();
     setInterval(tick, POLL_MS);
 }

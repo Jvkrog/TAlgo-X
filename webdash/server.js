@@ -444,6 +444,8 @@ function pm2List()    { return new Promise((res, rej) => pm2.list((e, l) => e ? 
 function pm2Start(opts){ return new Promise((res, rej) => pm2.start(opts, (e, p) => e ? rej(e) : res(p))); }
 function pm2Stop(n)   { return new Promise((res, rej) => pm2.stop(n, e => e ? rej(e) : res())); }
 function pm2Restart(n){ return new Promise((res, rej) => pm2.restart(n, e => e ? rej(e) : res())); }
+// Operator Exit: SIGUSR2 -> the engine closes every position, logs MANUAL EXIT with the time, prints the shutdown banner and exits 0 (utils/manualExit.js).
+function pm2SendExit(n) { return new Promise((res, rej) => pm2.sendSignalToProcessName("SIGUSR2", n, e => e ? rej(e) : res())); }
 function pm2Delete(n) { return new Promise((res, rej) => pm2.delete(n, e => e ? rej(e) : res())); }
 // Same stop_exit_codes reasoning as toolbox.js's PM2_BASE_OPTS: EOD
 // shutdown (lifecycle.js) exits 0 on purpose — without this, PM2's default
@@ -845,10 +847,17 @@ app.get("/api/state/:underlying/:strategy", async (req, res) => {
 
 app.post("/api/control", async (req, res) => {
     const { name, action } = req.body || {};
-    if (!name || !["start", "stop", "restart"].includes(action)) {
-        return res.status(400).json({ error: "Name and a valid action (start|stop|restart) are required" });
+    if (!name || !["start", "stop", "restart", "exit"].includes(action)) {
+        return res.status(400).json({ error: "Name and a valid action (start|stop|restart|exit) are required" });
     }
     try {
+        if (action === "exit") {
+            const proc = (await pm2List()).find(p => p.name === name);
+            if (!proc) return res.status(404).json({ error: `No engine named ${name}` });
+            if (!proc.pm2_env || proc.pm2_env.status !== "online") return res.status(409).json({ error: `${name} is not running — nothing to exit` });
+            await pm2SendExit(name);
+            return res.json({ ok: true, note: "Exit signalled: the engine closes all positions, logs MANUAL EXIT, then shuts down" });
+        }
         // "start" on an already-PM2-registered-but-stopped process is just
         // a restart of that registration — same as toolbox.js relies on;
         // this endpoint never registers a brand-new instrument (that's the

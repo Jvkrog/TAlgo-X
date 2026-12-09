@@ -128,10 +128,10 @@ function createBiasHedgeController({
 
     // Hedge first, then core — never leave a naked core behind a still-open hedge
     // if only one exit succeeds. Returns true once BOTH accounts are flat.
-    async function checkEod() {
+    async function checkEod(reason = "EOD_FORCE") {   // reason "MANUAL_EXIT": the operator's Exit button (also used for a carried core: Exit means flat)
         const open = legs.filter(l => l.state.position).sort((a, b) => (b.role === "HEDGE") - (a.role === "HEDGE"));
         for (const leg of open) {
-            if (await exitLeg(leg, "EOD_FORCE", { awaitFill: true })) leg.role = null;
+            if (await exitLeg(leg, reason, { awaitFill: true })) leg.role = null;
         }
         return !legs.some(l => l.state.position);
     }

@@ -100,6 +100,7 @@ const { createState } = require("./core/state");
 const { createDb } = require("./data/db");
 const { createOrders } = require("./core/orders");
 const positions = require("./core/positions");
+const manualExit = require("./utils/manualExit");
 const { emitEvent } = require("./core/eventBridge");
 
 const POLL_MS = Number(process.env.GC_POLL_MS) || 15 * 1000;
@@ -365,8 +366,9 @@ async function main() {
     }
 
     let ticking = false;   // a slow API/exit must not let a second poll start while the first is mid-order
+    let manualActive = false;
     async function tick() {
-        if (ticking) return;
+        if (ticking || manualActive) return;
         ticking = true;
         try {
             await checkEntry();
@@ -379,6 +381,25 @@ async function main() {
         }
     }
 
+    // MANUAL EXIT (WebDash Exit button): stop the poll, close both legs, report, shutdown banner.
+    manualExit.onManualExit(async ({ stamp }) => {
+        manualActive = true;
+        for (let i = 0; i < 20 && ticking; i++) await new Promise(r => setTimeout(r, 500));
+        const t0 = Date.now();
+        while ((long.state.position || short.state.position) && Date.now() - t0 < 120000) {
+            for (const leg of [long, short]) if (leg.state.position) await exitLeg(leg, "MANUAL_EXIT");
+            if (long.state.position || short.state.position) await new Promise(r => setTimeout(r, 1000));
+        }
+        const flat = !long.state.position && !short.state.position;
+        const lr = await long.db.getRealizedPnlToday(long.context.tgPrefix), sr = await short.db.getRealizedPnlToday(short.context.tgPrefix);
+        const report = `Gap Capture MANUAL EXIT ${stamp}\nlong   ${long.context.symbol} (${long.user.name}): ${positions.pnlStr(lr)}${long.state.position ? " STILL OPEN" : ""}\nshort  ${short.context.symbol} (${short.user.name}): ${positions.pnlStr(sr)}${short.state.position ? " STILL OPEN" : ""}\ntotal ${positions.pnlStr(lr + sr)}`;
+        console.log(c.bold(report.replace(/\n/g, "   ")));
+        console.log(c.bold(flat ? `MANUAL EXIT  ${manualExit.stampIST()}  all positions closed` : `MANUAL EXIT  ${manualExit.stampIST()}  position NOT closed (see above) — verify at the broker`));
+        await long.tg(report);
+        console.log(c.bold("*** SHUTDOWN ***"));
+        emitEvent(long.context.tgPrefix, "SHUTDOWN", { pnl: lr + sr, trades: long.state.trades + short.state.trades, positionLeftOpen: !flat });
+        setTimeout(() => process.exit(0), 2000);
+    });
     await tick();
     setInterval(tick, POLL_MS);
 }

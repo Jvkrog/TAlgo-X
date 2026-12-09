@@ -27,6 +27,7 @@
 const c           = require("../utils/c");
 const { pnlStr }  = require("./positions");
 const { istParts } = require("../utils/istTime");
+const { onManualExit, isRequested: manualExitRequested, stampIST } = require("../utils/manualExit");
 const { emitEvent } = require("./eventBridge"); // web dashboard only, see eventBridge.js header
 
 function createLifecycle({ context, engineConfig, state, db, candles, slStore, targetStore, orders, positionsClose, tg }) {
@@ -40,19 +41,20 @@ function createLifecycle({ context, engineConfig, state, db, candles, slStore, t
     // candle that closes exactly on the EOD time, e.g. the 23:00 close of a 1h bar, can be processed first).
     // The replay/strategy layer uses this to take NO new entries once EOD is reached.
     function eodReached(now = new Date()) {
-        if (state.eodStarted) return true;
+        if (state.eodStarted || manualExitRequested()) return true;
         const { hours, minutes } = istParts(now);
         return hours === context.eodHour && minutes >= context.eodMinute;
     }
 
-    function startLifecycle() {
-        const interval = setInterval(async () => {
+    let interval = null;
+
+    // EOD, or an operator's MANUAL EXIT (manual = true): force close, write the final exit to the ledger, report from the DB, shut down.
+    // A manual exit closes the position even under carry-overnight (an Exit means flat) and is logged as MANUAL EXIT with the time.
+    async function runShutdown(manual) {
+        {
             const now   = new Date();
             const price = candles.getLivePrice();
-
-            // EOD — force close, write final exit to ledger, report from DB, shut down
-            const { hours: istHour, minutes: istMinute } = istParts(now);
-            if (istHour === context.eodHour && istMinute >= context.eodMinute && !shutdownDone) {
+            {
                 shutdownDone = true;
                 state.eodStarted = true;                      // no new entries from here on (see eodReached)
                 if (orders && orders.blockEntries) orders.blockEntries();
@@ -61,12 +63,12 @@ function createLifecycle({ context, engineConfig, state, db, candles, slStore, t
 
                 let carriedUnreal = null;   // set only when a position is left open overnight (carry-overnight)
                 console.log();
-                console.log(c.dim(`EOD  [${context.tgPrefix}]  ${now.toLocaleString("en-IN", { hour12: false, timeZone: "Asia/Kolkata" })}`));
+                console.log(c.dim(manual ? `MANUAL EXIT  [${context.tgPrefix}]  ${stampIST(now)}` : `EOD  [${context.tgPrefix}]  ${now.toLocaleString("en-IN", { hour12: false, timeZone: "Asia/Kolkata" })}`));
 
                 if (state.position && !price) {
-                    console.error(c.red("EOD  no live price — force close skipped"));
-                    tg(`⚠ [${context.tgPrefix}] EOD: no live price — force close skipped, position left open`);
-                } else if (state.position && context.carryOvernight) {
+                    console.error(c.red(`${manual ? "MANUAL EXIT" : "EOD"}  no live price — force close skipped`));
+                    tg(`⚠ [${context.tgPrefix}] ${manual ? "MANUAL EXIT" : "EOD"}: no live price — force close skipped, position left open`);
+                } else if (state.position && context.carryOvernight && !manual) {
                     // CHANGED: carry-overnight — do NOT exit. Position, SL
                     // trail, and target are deliberately left as-is; the
                     // position row in DB already reflects this position (kept
@@ -93,7 +95,7 @@ function createLifecycle({ context, engineConfig, state, db, candles, slStore, t
                         console.error(c.red(`EOD  [${context.tgPrefix}] exit order FAILED — position left open, NOT marked closed`));
                         tg(`⚠ [${context.tgPrefix}] EOD exit FAILED\nPosition still open in engine state — verify broker position manually. MIS auto square-off is the backstop.`);
                     } else {
-                        await positionsClose(price, "EOD_FORCE");   // awaited — ledger write must land before we read it back
+                        await positionsClose(price, manual ? "MANUAL_EXIT" : "EOD_FORCE");   // awaited — ledger write must land before we read it back
                         slStore.clearTrail();
                         targetStore?.clearTarget();
                         db.savePosition(context.tgPrefix, context.token, context.symbol, null, 0);
@@ -113,6 +115,7 @@ function createLifecycle({ context, engineConfig, state, db, candles, slStore, t
                 console.log(c.dim(`  pnl : ${pnlStr(realizedPnl)}  trades: ${closedTrades.length}  winrate: ${winRate}%`));
                 if (carriedUnreal !== null) console.log(c.yellow(`  open : ${state.position}@${state.entryPrice}  unrealized ${pnlStr(carriedUnreal)}  (NOT closed)`));
                 console.log();
+                if (manual) console.log(c.bold(state.position ? `MANUAL EXIT  [${context.tgPrefix}]  ${stampIST()}  position NOT closed (see above)` : `MANUAL EXIT  [${context.tgPrefix}]  ${stampIST()}  all positions closed`));
                 _shutdown = true;   // from here nothing else may log or act: candle wrappers / watchers check isShutdown() so no line lands after the banner
                 console.log(c.bold("*** SHUTDOWN ***"));
 
@@ -143,10 +146,24 @@ function createLifecycle({ context, engineConfig, state, db, candles, slStore, t
 
                 await tg(report);   // ensure the message is sent before the process exits
                 _shutdown = true;
-                clearInterval(interval);
+                if (interval) clearInterval(interval);
                 setTimeout(() => process.exit(0), 2000);
             }
+        }
+    }
+
+    function startLifecycle() {
+        interval = setInterval(async () => {
+            // EOD
+            const { hours: istHour, minutes: istMinute } = istParts(new Date());
+            if (istHour === context.eodHour && istMinute >= context.eodMinute && !shutdownDone) await runShutdown(false);
         }, 30000);
+        // Operator Exit (WebDash button / SIGUSR2): no new entries from now, close everything, shut down like EOD.
+        onManualExit(async () => {
+            if (shutdownDone) return;       // EOD already running: that path flattens and exits itself
+            state.eodStarted = true;
+            await runShutdown(true);
+        });
     }
 
     return { startLifecycle, isShutdown, eodReached };
