@@ -4652,6 +4652,7 @@ async function renderHpBaseLossForm() {
     <div class="tb-form-row" style="display:${lm.lotMultRequired ? "" : "none"}"><div class="tb-form-label">Lot multiplier — REQUIRED <span class="req-star" title="required">*</span>, no context.js override on file for ${u}. Real contract multiplier, not broker lot_size.</div><input type="number" id="blLotMult" min="1" step="any"></div>
     <div class="tb-form-row"><div class="tb-form-label">Check interval (minutes)</div><input type="number" id="blCheck" min="1" max="60" step="1" value="5"></div>
     <div class="tb-form-row"><div class="tb-form-label">Band (points)</div><input type="number" id="blBand" min="0" step="any" value="0"></div>
+    <div class="tb-form-row"><div class="tb-form-label">Start time IST — no orders before it (blank = start as soon as engine runs)</div><input type="time" id="blStart"></div>
     <div class="tb-form-row"><div class="tb-form-label">Hedge start delay (minutes after engine start)</div><input type="number" id="blDelay" min="0" max="60" step="1" value="5"></div>
     <div class="tb-form-row"><div class="tb-form-label">Lock step (points; 0 = off)</div><input type="number" id="blCoreLock" min="0" step="5" value="0"></div>
     <div class="tb-form-row"><div class="tb-form-label">Lock check interval (minutes; 0 = every tick)</div><input type="number" id="blCoreLockCheck" min="0" max="60" step="1" value="5"></div>
@@ -4676,7 +4677,7 @@ async function renderHpBaseLossForm() {
   if (hpEdit) {   // EDIT: prefill from the running deployment; the instrument stays fixed
     const set = (id, v) => { const el = q(id); if (el && v !== undefined && v !== null && v !== "") el.value = v; };
     set("#blSym", hpEdit.coreSymbol); set("#blHedgeSym", hpEdit.hedgeSymbol && hpEdit.hedgeSymbol !== hpEdit.coreSymbol ? hpEdit.hedgeSymbol : ""); set("#blSide", hpEdit.coreSide); set("#blLots", hpEdit.coreLots); set("#blLotMult", hpEdit.coreLotMult);
-    set("#blCheck", hpEdit.checkMin); set("#blBand", hpEdit.pnlBand); set("#blCoreLock", hpEdit.coreLockStep); set("#blCoreLockGb", hpEdit.coreLockGiveback); set("#blCoreLockCheck", hpEdit.coreLockCheck); set("#blDelay", hpEdit.hedgeDelay);
+    set("#blCheck", hpEdit.checkMin); set("#blBand", hpEdit.pnlBand); set("#blCoreLock", hpEdit.coreLockStep); set("#blCoreLockGb", hpEdit.coreLockGiveback); set("#blCoreLockCheck", hpEdit.coreLockCheck); set("#blDelay", hpEdit.hedgeDelay); set("#blStart", hpEdit.entryTime);
     q("#blHold").checked = !!hpEdit.holdCore; q("#blLive").checked = !!hpEdit.live;
     hpRefreshHedgeLbl();
   q("#blSubmit").textContent = "Save & restart (the carried core is resumed, not re-entered)";
@@ -4687,7 +4688,7 @@ async function renderHpBaseLossForm() {
     if (live) { confirmLive = prompt('This starts REAL orders (NRML core + MIS hedge). Type "LIVE" to confirm:'); if (confirmLive !== "LIVE") { errBox.innerHTML = `<div class="tb-err-box">Not confirmed — not started</div>`; return; } }
     const lots = q("#blLots").value || 1, sym = q("#blSym").value || undefined, lmv = q("#blLotMult") ? (q("#blLotMult").value || undefined) : undefined;
     const body = { coreUnderlying: u, hedgeUnderlying: u, coreLots: lots, hedgeLots: lots, coreSymbol: sym, hedgeSymbol: q("#blHedgeSym").value || undefined, coreLotMultOverride: lmv, hedgeLotMultOverride: lmv,
-      carryOvernight: true, hedgeRule: "BASE_LOSS", coreSide: q("#blSide").value, checkMin: q("#blCheck").value || 5, pnlBand: q("#blBand").value || 0, holdCore: q("#blHold").checked, coreLockStep: q("#blCoreLock").value || 0, coreLockGiveback: q("#blCoreLockGb").value || 0, coreLockCheck: q("#blCoreLockCheck").value === "" ? 5 : q("#blCoreLockCheck").value, hedgeStartDelay: q("#blDelay").value === "" ? 5 : q("#blDelay").value, live, confirmLive, ...(hpEdit ? { editName: hpEdit.name } : {}) };
+      carryOvernight: true, hedgeRule: "BASE_LOSS", coreSide: q("#blSide").value, checkMin: q("#blCheck").value || 5, pnlBand: q("#blBand").value || 0, holdCore: q("#blHold").checked, coreLockStep: q("#blCoreLock").value || 0, coreLockGiveback: q("#blCoreLockGb").value || 0, coreLockCheck: q("#blCoreLockCheck").value === "" ? 5 : q("#blCoreLockCheck").value, hedgeStartDelay: q("#blDelay").value === "" ? 5 : q("#blDelay").value, entryTime: q("#blStart").value || undefined, live, confirmLive, ...(hpEdit ? { editName: hpEdit.name } : {}) };
     const btn = q("#blSubmit"), btnLabel = btn.textContent; btn.disabled = true; btn.textContent = hpEdit ? "Restarting..." : "Starting...";
     try {
       const res = await fetch("/api/toolbox/hedgepairs", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
