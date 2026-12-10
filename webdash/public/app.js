@@ -1196,7 +1196,7 @@ function handleEvent(msg) {
         ["lf-engine", msg.engine],
         ["lf-time", time],
         ["lf-tag", "EOD SHUTDOWN"],
-        ["lf-meta", msg.positionLeftOpen ? "position left open — check manually" : `${msg.trades} trades  ${msg.winRate}% win`],
+        ["lf-meta", msg.positionLeftOpen ? "position left open — check manually" : `${msg.trades} trades${msg.winRate == null ? "" : `  ${msg.winRate}% win`}`],
         ["lf-num", `pnl:${fmtSigned(msg.pnl)}`],
       ],
     });
